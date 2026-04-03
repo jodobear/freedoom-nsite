@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>doom-wasm Spike</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        color: #d9e2e7;
+        font-family: "Segoe UI", sans-serif;
+      }
+
+      body {
+        overflow: hidden;
+        touch-action: none;
+      }
+
+      .status {
+        position: fixed;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #000;
+        outline: none;
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status" class="status">Preparing doom-wasm runtime...</div>
+    <canvas id="canvas" tabindex="-1"></canvas>
+
+    <script>
+      const engineId = "doom-wasm";
+      const shellSource = "gate-t-shell";
+      const statusEl = document.getElementById("status");
+      const canvas = document.getElementById("canvas");
+
+      const state = {
+        runtimeReady: false,
+        started: false,
+        content: {
+          iwad: null,
+          pwads: [],
+        },
+        display: {
+          touchMode: false,
+          renderWidth: 1280,
+          renderHeight: 800,
+        },
+        snapshot: {
+          inGame: false,
+          paused: false,
+        },
+        activeKeys: new Map(),
+        previousButtons: {
+          map: false,
+          pause: false,
+        },
+        lastTouchInput: null,
+      };
+
+      const keyBindings = {
+        moveUp: { key: "w", code: "KeyW", keyCode: 87 },
+        moveDown: { key: "s", code: "KeyS", keyCode: 83 },
+        moveLeft: { key: "a", code: "KeyA", keyCode: 65 },
+        moveRight: { key: "d", code: "KeyD", keyCode: 68 },
+        turnLeft: { key: "o", code: "KeyO", keyCode: 79 },
+        turnRight: { key: "p", code: "KeyP", keyCode: 80 },
+        fire: { key: " ", code: "Space", keyCode: 32 },
+        use: { key: "e", code: "KeyE", keyCode: 69 },
+        map: { key: "Tab", code: "Tab", keyCode: 9 },
+        pause: { key: "Escape", code: "Escape", keyCode: 27 },
+      };
+
+      const gateTConfig = `grabmouse                     0
+fullscreen                    0
+show_messages                 1
+key_right                     25
+key_left                      24
+key_up                        17
+key_down                      31
+key_strafeleft                30
+key_straferight               32
+key_fire                      57
+key_use                       18
+key_strafe                    46
+key_speed                     42
+key_strafe_alt                46
+key_speed_alt                 42
+key_fullscreen                33
+use_mouse                     0
+use_joystick                  0
+screenblocks                  10
+detaillevel                   0
+snd_musicdevice               0
+snd_sfxdevice                 0
+`;
+
+      function post(type, payload) {
+        window.parent.postMessage(
+          {
+            source: "gate-t-spike",
+            engineId,
+            type,
+            payload,
+          },
+          window.location.origin,
+        );
+      }
+
+      function setStatus(text) {
+        statusEl.textContent = text;
+        post("status", { text });
+      }
+
+      function applyRenderTarget() {
+        const width = state.display.renderWidth;
+        const height = state.display.renderHeight;
+        canvas.width = width;
+        canvas.height = height;
+
+        if (typeof Module.setCanvasSize === "function") {
+          Module.setCanvasSize(width, height, true);
+        }
+      }
+
+      function log(line) {
+        post("log", { line: String(line) });
+      }
+
+      function updateSnapshot(patch) {
+        state.snapshot = {
+          ...state.snapshot,
+          ...patch,
+        };
+        post("snapshot", state.snapshot);
+      }
+
+      function defineLegacyKeyFields(event, keyCode) {
+        Object.defineProperty(event, "keyCode", { get: () => keyCode });
+        Object.defineProperty(event, "which", { get: () => keyCode });
+      }
+
+      function createKeyboardEvent(type, key, code, keyCode, input) {
+        const event = new KeyboardEvent(type, {
+          key,
+          code,
+          bubbles: true,
+          cancelable: true,
+          repeat: input?.repeat ?? false,
+          altKey: input?.altKey ?? false,
+          ctrlKey: input?.ctrlKey ?? false,
+          shiftKey: input?.shiftKey ?? false,
+          metaKey: input?.metaKey ?? false,
+        });
+        defineLegacyKeyFields(event, keyCode);
+        return event;
+      }
+
+      function dispatchKeyboardTargets(factory) {
+        canvas.dispatchEvent(factory());
+        document.dispatchEvent(factory());
+        window.dispatchEvent(factory());
+      }
+
+      function dispatchKey(binding, type) {
+        dispatchKeyboardTargets(() =>
+          createKeyboardEvent(type, binding.key, binding.code, binding.keyCode),
+        );
+      }
+
+      function dispatchKeyboardInput(input) {
+        dispatchKeyboardTargets(() =>
+          createKeyboardEvent(input.type, input.key, input.code, input.keyCode, input),
+        );
+      }
+
+      function dispatchMouseMove(deltaX, deltaY) {
+        const rect = canvas.getBoundingClientRect();
+        const event = new MouseEvent("mousemove", {
+          bubbles: true,
+          cancelable: true,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          screenX: 0,
+          screenY: 0,
+        });
+        Object.defineProperty(event, "movementX", { get: () => deltaX });
+        Object.defineProperty(event, "movementY", { get: () => deltaY });
+        canvas.dispatchEvent(event);
+      }
+
+      function dispatchMouseButton(type, button) {
+        const rect = canvas.getBoundingClientRect();
+        const buttons = button === 1 ? 4 : button === 2 ? 2 : 1;
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          button,
+          buttons,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+        });
+        canvas.dispatchEvent(event);
+      }
+
+      function dispatchWheel(deltaX, deltaY) {
+        const event = new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          deltaX,
+          deltaY,
+        });
+        canvas.dispatchEvent(event);
+      }
+
+      function syncKey(bindingName, pressed) {
+        const binding = keyBindings[bindingName];
+        const active = state.activeKeys.get(bindingName) === true;
+
+        if (active === pressed) {
+          return;
+        }
+
+        state.activeKeys.set(bindingName, pressed);
+        dispatchKey(binding, pressed ? "keydown" : "keyup");
+      }
+
+      function tapKey(bindingName, holdMs = 120) {
+        syncKey(bindingName, true);
+        window.setTimeout(() => syncKey(bindingName, false), holdMs);
+      }
+
+      function applyTouchInput(input) {
+        if (!state.started) {
+          return;
+        }
+
+        state.lastTouchInput = input;
+        if (document.activeElement !== canvas) {
+          canvas.focus();
+        }
+
+        const threshold = 0.22;
+
+        syncKey("moveUp", input.move.active && input.move.y < -threshold);
+        syncKey("moveDown", input.move.active && input.move.y > threshold);
+        syncKey("moveLeft", input.move.active && input.move.x < -threshold);
+        syncKey("moveRight", input.move.active && input.move.x > threshold);
+        syncKey("turnLeft", false);
+        syncKey("turnRight", false);
+
+        if (input.turn.active && Math.abs(input.turn.x) > 0.08) {
+          dispatchMouseMove(input.turn.x * 16, 0);
+        }
+
+        syncKey("fire", Boolean(input.buttons.fire));
+        syncKey("use", Boolean(input.buttons.use));
+
+        if (input.buttons.map && !state.previousButtons.map) {
+          tapKey("map");
+        }
+
+        if (input.buttons.pause && !state.previousButtons.pause) {
+          tapKey("pause");
+        }
+
+        state.previousButtons = {
+          map: Boolean(input.buttons.map),
+          pause: Boolean(input.buttons.pause),
+        };
+      }
+
+      function clearActiveKeys() {
+        for (const [bindingName, active] of state.activeKeys.entries()) {
+          if (active) {
+            dispatchKey(keyBindings[bindingName], "keyup");
+          }
+        }
+        state.activeKeys.clear();
+      }
+
+      async function readDefinition(definition) {
+        if (!definition) {
+          return null;
+        }
+
+        if (definition.kind === "buffer") {
+          return {
+            name: definition.name.toLowerCase(),
+            bytes: definition.bytes,
+          };
+        }
+
+        const response = await fetch(definition.url);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch ${definition.url}: ${response.status}`);
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return {
+          name: definition.name.toLowerCase(),
+          bytes,
+        };
+      }
+
+      function unlinkIfExists(path) {
+        try {
+          Module.FS.unlink(path);
+        } catch (_error) {}
+      }
+
+      async function stageContent() {
+        const chosenIwad =
+          state.content.iwad ??
+          {
+            kind: "url",
+            name: "freedoom1.wad",
+            url: "/assets/iwad/freedoom1.wad",
+          };
+
+        const iwad = await readDefinition(chosenIwad);
+        const pwads = [];
+
+        for (const item of state.content.pwads) {
+          const loaded = await readDefinition(item);
+          if (loaded) {
+            pwads.push(loaded);
+          }
+        }
+
+        unlinkIfExists("default.cfg");
+        Module.FS.writeFile("default.cfg", gateTConfig);
+        unlinkIfExists(iwad.name);
+        Module.FS.writeFile(iwad.name, iwad.bytes);
+
+        for (const pwad of pwads) {
+          unlinkIfExists(pwad.name);
+          Module.FS.writeFile(pwad.name, pwad.bytes);
+        }
+
+        return {
+          iwadName: iwad.name,
+          pwadNames: pwads.map((pwad) => pwad.name),
+        };
+      }
+
+      async function startGame() {
+        if (state.started) {
+          setStatus("doom-wasm already running. Reset the lane to relaunch.");
+          return;
+        }
+
+        if (!state.runtimeReady) {
+          setStatus("Waiting for doom-wasm runtime...");
+          return;
+        }
+
+        setStatus("Staging WAD files...");
+        const { iwadName, pwadNames } = await stageContent();
+        const args = [
+          "-iwad",
+          iwadName,
+          "-window",
+          "-nogui",
+          "-nomusic",
+          "-config",
+          "default.cfg",
+        ];
+
+        if (pwadNames.length > 0) {
+          args.push("-file", ...pwadNames);
+        }
+
+        setStatus("Launching doom-wasm...");
+        clearActiveKeys();
+        callMain(args);
+        state.started = true;
+        updateSnapshot({ inGame: true, paused: false });
+        window.setTimeout(() => canvas.focus(), 60);
+      }
+
+      window.addEventListener("message", async (event) => {
+        if (event.origin !== window.location.origin) {
+          return;
+        }
+
+        const data = event.data;
+        if (!data || data.source !== shellSource || data.engineId !== engineId) {
+          return;
+        }
+
+        switch (data.type) {
+          case "set-content":
+            state.content = data.payload;
+            setStatus("doom-wasm content staged in shell.");
+            break;
+          case "set-display-config":
+            state.display = data.payload;
+            applyRenderTarget();
+            break;
+          case "start":
+            await startGame();
+            break;
+          case "pause":
+          case "resume":
+            tapKey("pause");
+            break;
+          case "touch-input":
+            applyTouchInput(data.payload);
+            break;
+          case "keyboard-input":
+            if (state.started) {
+              dispatchKeyboardInput(data.payload);
+            }
+            break;
+          case "mouse-move":
+            if (state.started) {
+              dispatchMouseMove(data.payload.deltaX, data.payload.deltaY);
+            }
+            break;
+          case "mouse-button":
+            if (state.started) {
+              dispatchMouseButton(data.payload.type, data.payload.button);
+            }
+            break;
+          case "mouse-wheel":
+            if (state.started) {
+              dispatchWheel(data.payload.deltaX, data.payload.deltaY);
+            }
+            break;
+          case "capture-start":
+            canvas.focus();
+            break;
+          case "capture-end":
+            clearActiveKeys();
+            canvas.blur();
+            break;
+        }
+      });
+
+      window.Module = {
+        noInitialRun: true,
+        canvas,
+        locateFile(path) {
+          return `/vendor/doom-wasm/${path}`;
+        },
+        print(text) {
+          const line = String(text);
+          log(line);
+          if (line.startsWith("doom: ")) {
+            const [rawId] = line.slice(6).split(",");
+            if (Number(rawId) === 10) {
+              updateSnapshot({ inGame: true, paused: false });
+            }
+          }
+        },
+        printErr(text) {
+          log(`[stderr] ${text}`);
+        },
+        setStatus(text) {
+          setStatus(String(text));
+        },
+        onRuntimeInitialized() {
+          state.runtimeReady = true;
+          applyRenderTarget();
+          setStatus("doom-wasm runtime ready.");
+          post("ready");
+        },
+      };
+
+      window.__doomSpikeDebug = {
+        getState() {
+          return {
+            started: state.started,
+            runtimeReady: state.runtimeReady,
+            display: state.display,
+            snapshot: state.snapshot,
+            lastTouchInput: state.lastTouchInput,
+            activeKeys: Array.from(state.activeKeys.entries()),
+          };
+        },
+      };
+
+      window.addEventListener("beforeunload", clearActiveKeys);
+    </script>
+    <script src="/vendor/doom-wasm/websockets-doom.js"></script>
+  </body>
+</html>

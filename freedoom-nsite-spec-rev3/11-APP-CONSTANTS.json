@@ -1,0 +1,50 @@
+{
+  "app": {
+    "name": "freedoom-nsite",
+    "displayName": "Freedoom Nsite",
+    "versionContract": 1
+  },
+  "roadmap": {
+    "activeStartGate": "Gate T",
+    "phases": [
+      "v0.1",
+      "v0.2",
+      "v0.3",
+      "v0.4"
+    ]
+  },
+  "nostr": {
+    "kindScore": 34550,
+    "kindModRelease": 34552,
+    "kindSpeedrun": 34553,
+    "kindSeed": 34554,
+    "kindLobby": 34555,
+    "requiredTags": [
+      "t:freedoom-nsite",
+      "app:freedoom-nsite"
+    ]
+  },
+  "storage": {
+    "settingsKey": "fdn/settings:v1",
+    "recentIwadsKey": "fdn/recent-iwads:v1",
+    "recentPwadsKey": "fdn/recent-pwads:v1",
+    "selectedStackKey": "fdn/selected-stack:v1",
+    "lastLoginMethodKey": "fdn/login-last-method:v1"
+  },
+  "deployment": {
+    "tool": "nsyte",
+    "nsiteCompatible": true
+  },
+  "content": {
+    "defaultIwad": "freedoom",
+    "allowByoIwad": true,
+    "allowPwad": true,
+    "autoUploadLocalFiles": false
+  },
+  "constraints": {
+    "preferWasm": true,
+    "preferTypeScriptShell": true,
+    "allowCustomBackendEarly": false,
+    "createAgentBrief": false
+  }
+}

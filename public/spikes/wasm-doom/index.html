@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>wasm-doom Spike</title>
+    <link rel="stylesheet" href="/src.d9e3b45a.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+
+      #root {
+        min-height: 100%;
+      }
+
+      #inspect {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 0;
+        height: 0;
+        border: none;
+      }
+
+      .status-probe {
+        position: fixed;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body oncontextmenu="return false;">
+    <div id="status" class="status-probe">Preparing wasm-doom runtime...</div>
+    <div id="root"></div>
+    <iframe id="inspect" src="/inspect.html" defer=""></iframe>
+
+    <script>
+      const engineId = "wasm-doom";
+      const shellSource = "gate-t-shell";
+      const statusEl = document.getElementById("status");
+
+      const state = {
+        runtimeReady: false,
+        started: false,
+        content: {
+          iwad: null,
+          pwads: [],
+        },
+        display: {
+          touchMode: false,
+          renderWidth: 960,
+          renderHeight: 600,
+        },
+        snapshot: {
+          inGame: false,
+          paused: false,
+        },
+        bootstrapPromise: null,
+      };
+
+      const runtime = {
+        fileActions: null,
+        gameLib: null,
+        store: null,
+      };
+
+      function post(type, payload) {
+        window.parent.postMessage(
+          {
+            source: "gate-t-spike",
+            engineId,
+            type,
+            payload,
+          },
+          window.location.origin,
+        );
+      }
+
+      function setStatus(text) {
+        const value = String(text);
+        statusEl.textContent = value;
+        post("status", { text: value });
+        post("log", { line: `[status] ${value}` });
+      }
+
+      function updateSnapshot(patch) {
+        state.snapshot = {
+          ...state.snapshot,
+          ...patch,
+        };
+        post("snapshot", state.snapshot);
+      }
+
+      function sleep(ms) {
+        return new Promise((resolve) => window.setTimeout(resolve, ms));
+      }
+
+      function toArrayBuffer(bytesLike) {
+        if (bytesLike instanceof ArrayBuffer) {
+          return bytesLike;
+        }
+
+        if (bytesLike instanceof Uint8Array) {
+          return bytesLike.buffer.slice(
+            bytesLike.byteOffset,
+            bytesLike.byteOffset + bytesLike.byteLength,
+          );
+        }
+
+        if (Array.isArray(bytesLike)) {
+          return Uint8Array.from(bytesLike).buffer;
+        }
+
+        if (bytesLike && bytesLike.buffer instanceof ArrayBuffer) {
+          const view = new Uint8Array(bytesLike.buffer, bytesLike.byteOffset || 0, bytesLike.byteLength);
+          return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength);
+        }
+
+        throw new Error("Unsupported WAD payload shape.");
+      }
+
+      async function waitForBridge() {
+        const startedAt = Date.now();
+
+        while (Date.now() - startedAt < 15000) {
+          if (window.parcelRequire && window.store) {
+            const fileActions = window.parcelRequire("yunc");
+            const gameLib = window.parcelRequire("GjGI");
+
+            if (fileActions?.addFile && gameLib?.startGame) {
+              runtime.fileActions = fileActions;
+              runtime.gameLib = gameLib;
+              runtime.store = window.store;
+              return;
+            }
+          }
+
+          await sleep(50);
+        }
+
+        throw new Error("Timed out waiting for wasm-doom bridge.");
+      }
+
+      async function clearExistingFiles() {
+        const files = runtime.store?.getState?.()?.files ?? [];
+
+        for (const file of files) {
+          try {
+            await runtime.fileActions.deleteFile(file.filename);
+          } catch (_error) {
+            runtime.fileActions.removeFile(file.filename);
+          }
+        }
+      }
+
+      async function readDefinition(definition) {
+        if (!definition) {
+          return null;
+        }
+
+        if (definition.kind === "buffer") {
+          return {
+            name: definition.name,
+            bytes: toArrayBuffer(definition.bytes),
+            url: null,
+          };
+        }
+
+        const response = await fetch(definition.url);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch ${definition.url}: ${response.status}`);
+        }
+
+        return {
+          name: definition.name,
+          bytes: await response.arrayBuffer(),
+          url: definition.url,
+        };
+      }
+
+      async function stageContent() {
+        const chosenIwad =
+          state.content.iwad ??
+          {
+            kind: "url",
+            name: "freedoom1.wad",
+            url: "/assets/iwad/freedoom1.wad",
+          };
+
+        const iwad = await readDefinition(chosenIwad);
+        const pwads = [];
+
+        for (const item of state.content.pwads) {
+          const loaded = await readDefinition(item);
+          if (loaded) {
+            pwads.push(loaded);
+          }
+        }
+
+        await clearExistingFiles();
+        await sleep(120);
+        await clearExistingFiles();
+
+        await runtime.fileActions.addFile(iwad.name, iwad.url, iwad.bytes, false);
+
+        for (const pwad of pwads) {
+          await runtime.fileActions.addFile(pwad.name, pwad.url, pwad.bytes, false);
+        }
+      }
+
+      async function bootstrap() {
+        if (state.bootstrapPromise) {
+          return state.bootstrapPromise;
+        }
+
+        state.bootstrapPromise = waitForBridge()
+          .then(() => {
+            state.runtimeReady = true;
+            setStatus("wasm-doom runtime ready.");
+            post("ready");
+          })
+          .catch((error) => {
+            const message = error instanceof Error ? error.message : "wasm-doom bootstrap failed.";
+            setStatus(message);
+            throw error;
+          });
+
+        return state.bootstrapPromise;
+      }
+
+      async function startGame() {
+        if (state.started) {
+          setStatus("wasm-doom already running. Reset the lane to relaunch.");
+          return;
+        }
+
+        await bootstrap();
+        setStatus("Staging WAD files...");
+        await stageContent();
+        setStatus("Starting wasm-doom...");
+        runtime.gameLib.startGame();
+        state.started = true;
+        updateSnapshot({ inGame: true, paused: false });
+      }
+
+      function dispatchEscape() {
+        const event = new KeyboardEvent("keydown", {
+          key: "Escape",
+          code: "Escape",
+          keyCode: 27,
+          which: 27,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.dispatchEvent(event);
+        window.dispatchEvent(event);
+      }
+
+      window.addEventListener("message", async (event) => {
+        if (event.origin !== window.location.origin) {
+          return;
+        }
+
+        const data = event.data;
+        if (!data || data.source !== shellSource || data.engineId !== engineId) {
+          return;
+        }
+
+        switch (data.type) {
+          case "set-content":
+            state.content = data.payload;
+            setStatus("wasm-doom content staged in shell.");
+            break;
+          case "set-display-config":
+            state.display = data.payload;
+            break;
+          case "start":
+            await startGame();
+            break;
+          case "pause":
+          case "resume":
+            dispatchEscape();
+            break;
+        }
+      });
+
+      document.addEventListener("G_InitNew", () => {
+        updateSnapshot({ inGame: true, paused: false });
+      });
+
+      document.addEventListener("M_StartControlPanel", () => {
+        updateSnapshot({ paused: true });
+      });
+
+      document.addEventListener("M_ClearMenus", () => {
+        updateSnapshot({ paused: false });
+      });
+
+      document.addEventListener("I_Endoom", () => {
+        state.started = false;
+        updateSnapshot({ inGame: false, paused: false });
+      });
+
+      document.addEventListener("I_Error", (event) => {
+        const message = event.detail?.errorMsg ?? "wasm-doom runtime error.";
+        setStatus(message);
+        updateSnapshot({ inGame: false, paused: false });
+      });
+
+      window.__doomSpikeDebug = {
+        getState() {
+          return {
+            engineId,
+            runtimeReady: state.runtimeReady,
+            started: state.started,
+            display: state.display,
+            snapshot: state.snapshot,
+            files: runtime.store?.getState?.()?.files?.map((file) => ({
+              filename: file.filename,
+              type: file.type,
+            })) ?? [],
+          };
+        },
+      };
+
+      window.addEventListener("load", () => {
+        void bootstrap();
+      });
+    </script>
+    <script type="text/javascript" src="/src.f5a9bab8.js"></script>
+  </body>
+</html>
