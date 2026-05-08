@@ -144,6 +144,8 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.root.height).toBeGreaterThan(0);
       expect(spikeState.canvas.backingWidth).toBe(320);
       expect(spikeState.canvas.backingHeight).toBe(200);
+      expect(spikeState.canvas.integerScale).toBeGreaterThanOrEqual(1);
+      expect(spikeState.canvas.integerScale).toBe(Math.floor(spikeState.canvas.integerScale));
       expect(spikeState.canvas.width).toBeGreaterThan(0);
       expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
@@ -167,7 +169,9 @@ describe("mobile gameplay runtime", () => {
       expect(canvasMetrics.height).toBeLessThanOrEqual(canvasMetrics.viewportHeight + 1);
       expect(canvasMetrics.left).toBeGreaterThanOrEqual(-1);
       expect(canvasMetrics.top).toBeGreaterThanOrEqual(-1);
-      expect(canvasMetrics.imageRendering).toBe("auto");
+      expect(canvasMetrics.width / 320).toBe(Math.floor(canvasMetrics.width / 320));
+      expect(canvasMetrics.height / 200).toBe(Math.floor(canvasMetrics.height / 200));
+      expect(canvasMetrics.imageRendering).toBe("pixelated");
 
       await page.close();
     },
@@ -199,12 +203,14 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.root.height).toBeGreaterThan(0);
       expect(spikeState.canvas.backingWidth).toBe(320);
       expect(spikeState.canvas.backingHeight).toBe(200);
+      expect(spikeState.canvas.integerScale).toBeGreaterThanOrEqual(1);
+      expect(spikeState.canvas.integerScale).toBe(Math.floor(spikeState.canvas.integerScale));
       expect(spikeState.canvas.width).toBeGreaterThan(0);
       expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
 
       const imageRendering = await frame.locator("canvas").evaluate((canvas) => getComputedStyle(canvas).imageRendering);
-      expect(imageRendering).toBe("auto");
+      expect(imageRendering).toBe("pixelated");
 
       await page.waitForFunction(() => document.activeElement === document.querySelector("iframe"));
       await page.keyboard.press("Escape");

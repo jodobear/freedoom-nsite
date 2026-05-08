@@ -8,6 +8,11 @@
     />
     <title>wasm-doom Spike</title>
     <style>
+      :root {
+        --doom-canvas-width: 960px;
+        --doom-canvas-height: 600px;
+      }
+
       html,
       body {
         margin: 0;
@@ -61,10 +66,10 @@
         position: absolute !important;
         top: 50% !important;
         left: 50% !important;
-        width: min(100vw, calc(100dvh * 1.6)) !important;
-        height: min(100dvh, calc(100vw / 1.6)) !important;
+        width: var(--doom-canvas-width) !important;
+        height: var(--doom-canvas-height) !important;
         transform: translate(-50%, -50%) !important;
-        image-rendering: auto;
+        image-rendering: pixelated;
       }
 
       #inspect {
@@ -95,6 +100,8 @@
       const engineId = "wasm-doom";
       const shellSource = "gate-t-shell";
       const statusEl = document.getElementById("status");
+      const nativeCanvasWidth = 320;
+      const nativeCanvasHeight = 200;
 
       const state = {
         runtimeReady: false,
@@ -161,6 +168,26 @@
         delete document.body.dataset.gameStarted;
         root?.setAttribute("inert", "");
         root?.setAttribute("aria-hidden", "true");
+      }
+
+      function updateCanvasScale() {
+        const frameRect = window.frameElement?.getBoundingClientRect();
+        const rootRect = document.getElementById("root")?.getBoundingClientRect();
+        const width = frameRect?.width || rootRect?.width || document.documentElement.clientWidth || window.innerWidth;
+        const height = frameRect?.height || rootRect?.height || document.documentElement.clientHeight || window.innerHeight;
+        const scale = Math.max(
+          1,
+          Math.floor(Math.min(width / nativeCanvasWidth, height / nativeCanvasHeight)),
+        );
+
+        document.documentElement.style.setProperty(
+          "--doom-canvas-width",
+          `${nativeCanvasWidth * scale}px`,
+        );
+        document.documentElement.style.setProperty(
+          "--doom-canvas-height",
+          `${nativeCanvasHeight * scale}px`,
+        );
       }
 
       function sleep(ms) {
@@ -310,6 +337,7 @@
         setStatus("Staging WAD files...");
         await stageContent();
         setStatus("Starting wasm-doom...");
+        updateCanvasScale();
         setRuntimeVisible(true);
         runtime.gameLib.startGame();
         state.started = true;
@@ -350,6 +378,7 @@
             break;
           case "set-display-config":
             state.display = data.payload;
+            updateCanvasScale();
             break;
           case "start":
             await startGame();
@@ -413,6 +442,7 @@
                 backingHeight: canvas?.height ?? 0,
                 width: rect?.width ?? 0,
                 height: rect?.height ?? 0,
+                integerScale: rect?.width ? rect.width / nativeCanvasWidth : 0,
               };
             })(),
             files: runtime.store?.getState?.()?.files?.map((file) => ({
@@ -424,8 +454,12 @@
       };
 
       window.addEventListener("load", () => {
+        updateCanvasScale();
         void bootstrap();
       });
+      window.addEventListener("resize", updateCanvasScale);
+      window.addEventListener("orientationchange", updateCanvasScale);
+      window.visualViewport?.addEventListener("resize", updateCanvasScale);
     </script>
     <script type="text/javascript" src="/src.f5a9bab8.js"></script>
   </body>
