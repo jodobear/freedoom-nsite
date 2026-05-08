@@ -142,8 +142,8 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.root.ariaHidden).toBeNull();
       expect(spikeState.root.width).toBeGreaterThan(0);
       expect(spikeState.root.height).toBeGreaterThan(0);
-      expect(spikeState.canvas.backingWidth).toBe(960);
-      expect(spikeState.canvas.backingHeight).toBe(600);
+      expect(spikeState.canvas.backingWidth).toBe(320);
+      expect(spikeState.canvas.backingHeight).toBe(200);
       expect(spikeState.canvas.width).toBeGreaterThan(0);
       expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
@@ -195,8 +195,8 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.root.ariaHidden).toBeNull();
       expect(spikeState.root.width).toBeGreaterThan(0);
       expect(spikeState.root.height).toBeGreaterThan(0);
-      expect(spikeState.canvas.backingWidth).toBe(1280);
-      expect(spikeState.canvas.backingHeight).toBe(800);
+      expect(spikeState.canvas.backingWidth).toBe(320);
+      expect(spikeState.canvas.backingHeight).toBe(200);
       expect(spikeState.canvas.width).toBeGreaterThan(0);
       expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
@@ -207,6 +207,7 @@ describe("mobile gameplay runtime", () => {
         const frame = document.querySelector("iframe") as HTMLIFrameElement | null;
         return (frame?.contentWindow as any)?.__doomSpikeDebug?.getState?.().snapshot.paused === true;
       });
+      await page.waitForFunction(() => (window as any).__doomShellDebug?.getState?.().paused === true);
 
       const pausedShellState = await getShellState(page);
       expect(pausedShellState.paused).toBe(true);

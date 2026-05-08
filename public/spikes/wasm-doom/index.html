@@ -163,54 +163,6 @@
         root?.setAttribute("aria-hidden", "true");
       }
 
-      function getRenderSize() {
-        const width = Number(state.display?.renderWidth);
-        const height = Number(state.display?.renderHeight);
-
-        return {
-          width: Number.isFinite(width) && width >= 320 ? Math.min(Math.round(width), 3840) : 960,
-          height: Number.isFinite(height) && height >= 200 ? Math.min(Math.round(height), 2400) : 600,
-        };
-      }
-
-      function applyDisplayResolution() {
-        const canvas = document.querySelector("canvas#canvas");
-        const main = runtime.store?.getState?.()?.game?.main;
-
-        if (!canvas || !main) {
-          return false;
-        }
-
-        const { width, height } = getRenderSize();
-
-        try {
-          main.setCanvasSize?.(width, height, true);
-        } catch (_error) {
-          canvas.width = width;
-          canvas.height = height;
-        }
-
-        if (canvas.width !== width) {
-          canvas.width = width;
-        }
-
-        if (canvas.height !== height) {
-          canvas.height = height;
-        }
-
-        return true;
-      }
-
-      function scheduleDisplayResolution() {
-        window.requestAnimationFrame(() => {
-          if (applyDisplayResolution()) {
-            return;
-          }
-
-          window.setTimeout(applyDisplayResolution, 120);
-        });
-      }
-
       function sleep(ms) {
         return new Promise((resolve) => window.setTimeout(resolve, ms));
       }
@@ -361,7 +313,6 @@
         setRuntimeVisible(true);
         runtime.gameLib.startGame();
         state.started = true;
-        scheduleDisplayResolution();
         updateSnapshot({ inGame: true, paused: false });
       }
 
@@ -399,7 +350,6 @@
             break;
           case "set-display-config":
             state.display = data.payload;
-            scheduleDisplayResolution();
             break;
           case "start":
             await startGame();
@@ -412,7 +362,6 @@
       });
 
       document.addEventListener("G_InitNew", () => {
-        scheduleDisplayResolution();
         updateSnapshot({ inGame: true, paused: false });
       });
 
