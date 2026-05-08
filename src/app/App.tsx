@@ -239,6 +239,7 @@ export function App() {
           isTouchDevice: boolean;
           isLandscapeViewport: boolean;
           inGame: boolean;
+          paused: boolean;
           showRotatePrompt: boolean;
           fullscreenAttempts: number;
           preloadStatus: Record<BundledIwadId, PreloadStatus>;
@@ -256,6 +257,7 @@ export function App() {
         isTouchDevice,
         isLandscapeViewport: isLandscapeMode,
         inGame: snapshot.inGame,
+        paused: snapshot.paused,
         showRotatePrompt: isTouchDevice && snapshot.inGame && !isLandscapeMode,
         fullscreenAttempts: fullscreenAttemptsRef.current,
         preloadStatus,
@@ -278,6 +280,7 @@ export function App() {
     preloadStatus,
     selectedIwadId,
     snapshot.inGame,
+    snapshot.paused,
     statusText,
   ]);
 

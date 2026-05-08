@@ -121,6 +121,7 @@ export class IframeEngineAdapter implements EngineAdapter {
   async start() {
     await this.pushContent();
     this.post("start");
+    this.focusFrame();
   }
 
   async pause() {
@@ -175,6 +176,7 @@ export class IframeEngineAdapter implements EngineAdapter {
     frame.src = this.spikePath;
     frame.title = `${this.label} spike`;
     frame.allow = "fullscreen";
+    frame.tabIndex = -1;
 
     this.mountEl.innerHTML = "";
     this.mountEl.appendChild(frame);
@@ -208,6 +210,11 @@ export class IframeEngineAdapter implements EngineAdapter {
     );
   }
 
+  private focusFrame() {
+    this.frame?.focus();
+    this.frame?.contentWindow?.focus();
+  }
+
   private handleMessage = (event: MessageEvent<BridgeMessage>) => {
     if (event.origin !== window.location.origin) {
       return;
@@ -234,6 +241,9 @@ export class IframeEngineAdapter implements EngineAdapter {
         this.emitLog(data.payload.line);
         break;
       case "snapshot":
+        if (data.payload.inGame) {
+          this.focusFrame();
+        }
         this.snapshotSubscribers.forEach((cb) => cb(data.payload));
         break;
     }
