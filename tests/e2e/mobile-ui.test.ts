@@ -155,6 +155,7 @@ describe("mobile gameplay runtime", () => {
           height: rect.height,
           left: rect.left,
           top: rect.top,
+          imageRendering: getComputedStyle(canvas).imageRendering,
           viewportWidth: window.innerWidth,
           viewportHeight: window.innerHeight,
         };
@@ -166,6 +167,7 @@ describe("mobile gameplay runtime", () => {
       expect(canvasMetrics.height).toBeLessThanOrEqual(canvasMetrics.viewportHeight + 1);
       expect(canvasMetrics.left).toBeGreaterThanOrEqual(-1);
       expect(canvasMetrics.top).toBeGreaterThanOrEqual(-1);
+      expect(canvasMetrics.imageRendering).toBe("auto");
 
       await page.close();
     },
@@ -200,6 +202,9 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.canvas.width).toBeGreaterThan(0);
       expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
+
+      const imageRendering = await frame.locator("canvas").evaluate((canvas) => getComputedStyle(canvas).imageRendering);
+      expect(imageRendering).toBe("auto");
 
       await page.waitForFunction(() => document.activeElement === document.querySelector("iframe"));
       await page.keyboard.press("Escape");
