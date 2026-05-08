@@ -18,7 +18,53 @@
       }
 
       #root {
-        display: none;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      body[data-game-started="true"] #root {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      body[data-game-started="true"] .main__header,
+      body[data-game-started="true"] .terminal,
+      body[data-game-started="true"] .main__footer,
+      body[data-game-started="true"] .block--social,
+      body[data-game-started="true"] .block--faq,
+      body[data-game-started="true"] .block--trademark,
+      body[data-game-started="true"] .toolbar--right.toolbar--top {
+        display: none !important;
+      }
+
+      body[data-game-started="true"] .block--main,
+      body[data-game-started="true"] .window-container,
+      body[data-game-started="true"] .game-container,
+      body[data-game-started="true"] .canvas-container {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #000 !important;
+      }
+
+      body[data-game-started="true"] canvas#canvas {
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        width: min(100vw, calc(100dvh * 1.6)) !important;
+        height: min(100dvh, calc(100vw / 1.6)) !important;
+        transform: translate(-50%, -50%) !important;
+        image-rendering: pixelated;
       }
 
       #inspect {
@@ -42,7 +88,7 @@
   </head>
   <body oncontextmenu="return false;">
     <div id="status" class="status-probe">Preparing wasm-doom runtime...</div>
-    <div id="root"></div>
+    <div id="root" aria-hidden="true"></div>
     <iframe id="inspect" src="/inspect.html" defer=""></iframe>
 
     <script>
@@ -100,6 +146,19 @@
           ...patch,
         };
         post("snapshot", state.snapshot);
+      }
+
+      function setRuntimeVisible(visible) {
+        const root = document.getElementById("root");
+
+        if (visible) {
+          document.body.dataset.gameStarted = "true";
+          root?.removeAttribute("aria-hidden");
+          return;
+        }
+
+        delete document.body.dataset.gameStarted;
+        root?.setAttribute("aria-hidden", "true");
       }
 
       function sleep(ms) {
@@ -249,6 +308,7 @@
         setStatus("Staging WAD files...");
         await stageContent();
         setStatus("Starting wasm-doom...");
+        setRuntimeVisible(true);
         runtime.gameLib.startGame();
         state.started = true;
         updateSnapshot({ inGame: true, paused: false });
@@ -309,12 +369,14 @@
 
       document.addEventListener("I_Endoom", () => {
         state.started = false;
+        setRuntimeVisible(false);
         updateSnapshot({ inGame: false, paused: false });
       });
 
       document.addEventListener("I_Error", (event) => {
         const message = event.detail?.errorMsg ?? "wasm-doom runtime error.";
         setStatus(message);
+        setRuntimeVisible(false);
         updateSnapshot({ inGame: false, paused: false });
       });
 
@@ -326,6 +388,23 @@
             started: state.started,
             display: state.display,
             snapshot: state.snapshot,
+            root: (() => {
+              const root = document.getElementById("root");
+              const rect = root?.getBoundingClientRect();
+              return {
+                visible: document.body.dataset.gameStarted === "true",
+                width: rect?.width ?? 0,
+                height: rect?.height ?? 0,
+              };
+            })(),
+            canvas: (() => {
+              const canvas = document.querySelector("canvas");
+              const rect = canvas?.getBoundingClientRect();
+              return {
+                width: rect?.width ?? 0,
+                height: rect?.height ?? 0,
+              };
+            })(),
             files: runtime.store?.getState?.()?.files?.map((file) => ({
               filename: file.filename,
               type: file.type,

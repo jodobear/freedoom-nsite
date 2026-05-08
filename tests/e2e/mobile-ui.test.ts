@@ -112,15 +112,20 @@ describe("mobile gameplay runtime", () => {
       expect(await frame.getByRole("button", { name: "Terminal" }).count()).toBe(0);
       expect(await frame.getByRole("button", { name: "Fullscreen" }).count()).toBe(0);
       expect(await frame.getByRole("button", { name: "Screenshot" }).count()).toBe(0);
-      expect(await frame.getByRole("button", { name: "Prev" }).count()).toBe(0);
-      expect(await frame.getByRole("button", { name: "Next" }).count()).toBe(0);
-      expect(await frame.getByRole("button", { name: "Use" }).count()).toBe(0);
-      expect(await frame.getByRole("button", { name: "Fire" }).count()).toBe(0);
-      expect(await frame.getByRole("button", { name: "Run" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Prev" }).count()).toBeGreaterThan(0);
+      expect(await frame.getByRole("button", { name: "Next" }).count()).toBeGreaterThan(0);
+      expect(await frame.getByRole("button", { name: "Use" }).count()).toBeGreaterThan(0);
+      expect(await frame.getByRole("button", { name: "Fire" }).count()).toBeGreaterThan(0);
+      expect(await frame.getByRole("button", { name: "Run" }).count()).toBeGreaterThan(0);
 
       const spikeState = await frame.locator("body").evaluate(() => (window as any).__doomSpikeDebug.getState());
       expect(spikeState.engineId).toBe("wasm-doom");
       expect(spikeState.started).toBe(true);
+      expect(spikeState.root.visible).toBe(true);
+      expect(spikeState.root.width).toBeGreaterThan(0);
+      expect(spikeState.root.height).toBeGreaterThan(0);
+      expect(spikeState.canvas.width).toBeGreaterThan(0);
+      expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
 
       const canvasMetrics = await frame.locator("canvas").evaluate((canvas) => {
@@ -135,6 +140,8 @@ describe("mobile gameplay runtime", () => {
         };
       });
 
+      expect(canvasMetrics.width).toBeGreaterThan(0);
+      expect(canvasMetrics.height).toBeGreaterThan(0);
       expect(canvasMetrics.width).toBeLessThanOrEqual(canvasMetrics.viewportWidth + 1);
       expect(canvasMetrics.height).toBeLessThanOrEqual(canvasMetrics.viewportHeight + 1);
       expect(canvasMetrics.left).toBeGreaterThanOrEqual(-1);
@@ -163,6 +170,11 @@ describe("mobile gameplay runtime", () => {
       const spikeState = await frame.locator("body").evaluate(() => (window as any).__doomSpikeDebug.getState());
       expect(spikeState.engineId).toBe("wasm-doom");
       expect(spikeState.started).toBe(true);
+      expect(spikeState.root.visible).toBe(true);
+      expect(spikeState.root.width).toBeGreaterThan(0);
+      expect(spikeState.root.height).toBeGreaterThan(0);
+      expect(spikeState.canvas.width).toBeGreaterThan(0);
+      expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
 
       await page.close();
