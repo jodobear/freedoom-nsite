@@ -390,22 +390,7 @@ export function App() {
     }
   };
 
-  const focusGameFrame = () => {
-    const frame = mountRef.current?.querySelector<HTMLIFrameElement>("iframe");
-    frame?.focus();
-    frame?.contentWindow?.focus();
-  };
-
-  const toggleGameMenu = () => {
-    focusGameFrame();
-    const action = snapshot.paused ? doomAdapter.resume() : doomAdapter.pause();
-    void action.finally(() => {
-      window.setTimeout(focusGameFrame, 0);
-    });
-  };
-
   const showRotatePrompt = isTouchDevice && snapshot.inGame && !isLandscapeMode;
-  const showDesktopHud = !isTouchDevice && snapshot.inGame && !showRotatePrompt;
 
   return (
     <main className="play-shell" data-launch-state={launchState} data-in-game={snapshot.inGame ? "1" : "0"}>
@@ -419,23 +404,6 @@ export function App() {
               <h2>Rotate to play</h2>
               <p>Keep portrait for menus, loading, login, and file picking.</p>
             </div>
-          </section>
-        ) : null}
-
-        {showDesktopHud ? (
-          <section className="game-hud" aria-label="Desktop controls">
-            <div className="game-hud-copy">
-              <strong>Keyboard</strong>
-              <span>WASD/arrows move | Ctrl fire | Space use | Esc menu</span>
-            </div>
-            <button
-              type="button"
-              className="game-menu-button"
-              aria-label={snapshot.paused ? "Resume gameplay" : "Open in-game menu"}
-              onClick={toggleGameMenu}
-            >
-              {snapshot.paused ? "RESUME" : "MENU"}
-            </button>
           </section>
         ) : null}
 

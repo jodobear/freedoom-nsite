@@ -197,9 +197,6 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.canvas.height).toBeGreaterThan(0);
       expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
 
-      expect(await page.getByText("WASD/arrows move").isVisible()).toBe(true);
-      expect(await page.getByRole("button", { name: "Open in-game menu" }).isVisible()).toBe(true);
-
       await page.waitForFunction(() => document.activeElement === document.querySelector("iframe"));
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => {
@@ -215,13 +212,6 @@ describe("mobile gameplay runtime", () => {
         const frame = document.querySelector("iframe") as HTMLIFrameElement | null;
         return (frame?.contentWindow as any)?.__doomSpikeDebug?.getState?.().snapshot.paused === false;
       });
-
-      await page.getByRole("button", { name: "Open in-game menu" }).click();
-      await page.waitForFunction(() => {
-        const frame = document.querySelector("iframe") as HTMLIFrameElement | null;
-        return (frame?.contentWindow as any)?.__doomSpikeDebug?.getState?.().snapshot.paused === true;
-      });
-      expect(await page.getByRole("button", { name: "Resume gameplay" }).isVisible()).toBe(true);
 
       await page.close();
     },
