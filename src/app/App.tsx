@@ -252,6 +252,7 @@ export function App() {
         statusText,
         lastLogLine,
         selectedIwadId,
+        engineId: doomAdapter.id,
         isTouchDevice,
         isLandscapeViewport: isLandscapeMode,
         inGame: snapshot.inGame,

@@ -5,13 +5,6 @@ import type {
   RunSnapshot,
   WadSource,
 } from "./adapter";
-import type {
-  KeyboardInput,
-  MouseButtonInput,
-  MouseMoveInput,
-  MouseWheelInput,
-  TouchInput,
-} from "../touch/types";
 
 type SerializedWad =
   | { kind: "url"; name: string; url: string }
@@ -141,30 +134,6 @@ export class IframeEngineAdapter implements EngineAdapter {
   async reset() {
     this.attachFrame();
     await this.readyPromise;
-  }
-
-  applyTouchInput(input: TouchInput) {
-    this.post("touch-input", input);
-  }
-
-  applyKeyboardInput(input: KeyboardInput) {
-    this.post("keyboard-input", input);
-  }
-
-  applyMouseMove(input: MouseMoveInput) {
-    this.post("mouse-move", input);
-  }
-
-  applyMouseButton(input: MouseButtonInput) {
-    this.post("mouse-button", input);
-  }
-
-  applyMouseWheel(input: MouseWheelInput) {
-    this.post("mouse-wheel", input);
-  }
-
-  setCaptureState(captured: boolean) {
-    this.post(captured ? "capture-start" : "capture-end");
   }
 
   async setDisplayConfig(config: EngineDisplayConfig) {

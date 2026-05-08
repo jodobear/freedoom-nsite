@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:nsite": "bun run build && bun scripts/build-nsite.mjs",
     "preview": "vite preview",
     "test": "bun run build && bun test tests/e2e",
     "test:e2e": "bun run build && bun test tests/e2e"
   },
   "dependencies": {
-    "nipplejs": "^1.0.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

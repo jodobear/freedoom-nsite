@@ -7,6 +7,7 @@ const baseUrl = `http://127.0.0.1:${previewPort}`;
 
 type ShellDebugState = {
   launchState: string;
+  engineId: string;
   isLandscapeViewport: boolean;
   inGame: boolean;
   showRotatePrompt: boolean;
@@ -38,8 +39,8 @@ async function getShellState(page: Page): Promise<ShellDebugState> {
   return page.evaluate(() => (window as any).__doomShellDebug.getState());
 }
 
-async function launchIntoGameplay(page: Page) {
-  await page.goto(`${baseUrl}/?touch=1`, { waitUntil: "networkidle" });
+async function launchIntoGameplay(page: Page, query = "?touch=1") {
+  await page.goto(`${baseUrl}/${query}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Freedoom Phase 1" }).click();
   await page.waitForFunction(() => {
     const state = (window as any).__doomShellDebug?.getState?.();
@@ -99,6 +100,7 @@ describe("mobile gameplay runtime", () => {
       await launchIntoGameplay(page);
 
       const shellState = await getShellState(page);
+      expect(shellState.engineId).toBe("wasm-doom");
       expect(shellState.inGame).toBe(true);
       expect(shellState.isLandscapeViewport).toBe(true);
       expect(shellState.showRotatePrompt).toBe(false);
@@ -107,11 +109,14 @@ describe("mobile gameplay runtime", () => {
       expect(await page.getByText("MOVE").count()).toBe(0);
 
       const frame = page.frameLocator("iframe");
-      expect(await frame.getByRole("button", { name: "Prev" }).isVisible()).toBe(true);
-      expect(await frame.getByRole("button", { name: "Next" }).isVisible()).toBe(true);
-      expect(await frame.getByRole("button", { name: "Use" }).isVisible()).toBe(true);
-      expect(await frame.getByRole("button", { name: "Fire" }).isVisible()).toBe(true);
-      expect(await frame.getByRole("button", { name: "Run" }).isVisible()).toBe(true);
+      expect(await frame.getByRole("button", { name: "Terminal" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Fullscreen" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Screenshot" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Prev" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Next" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Use" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Fire" }).count()).toBe(0);
+      expect(await frame.getByRole("button", { name: "Run" }).count()).toBe(0);
 
       const spikeState = await frame.locator("body").evaluate(() => (window as any).__doomSpikeDebug.getState());
       expect(spikeState.engineId).toBe("wasm-doom");
@@ -141,6 +146,31 @@ describe("mobile gameplay runtime", () => {
   );
 
   test(
+    "launches the base runtime on desktop",
+    async () => {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+      });
+
+      await launchIntoGameplay(page, "");
+
+      const shellState = await getShellState(page);
+      expect(shellState.engineId).toBe("wasm-doom");
+      expect(shellState.inGame).toBe(true);
+      expect(shellState.showRotatePrompt).toBe(false);
+
+      const frame = page.frameLocator("iframe");
+      const spikeState = await frame.locator("body").evaluate(() => (window as any).__doomSpikeDebug.getState());
+      expect(spikeState.engineId).toBe("wasm-doom");
+      expect(spikeState.started).toBe(true);
+      expect(spikeState.files.some((file: any) => file.filename === "freedoom1.wad")).toBe(true);
+
+      await page.close();
+    },
+    30_000,
+  );
+
+  test(
     "keeps portrait gameplay behind rotate guidance",
     async () => {
       const page = await browser.newPage({
@@ -152,6 +182,7 @@ describe("mobile gameplay runtime", () => {
       await launchIntoGameplay(page);
 
       const shellState = await getShellState(page);
+      expect(shellState.engineId).toBe("wasm-doom");
       expect(shellState.inGame).toBe(true);
       expect(shellState.isLandscapeViewport).toBe(false);
       expect(shellState.showRotatePrompt).toBe(true);

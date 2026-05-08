@@ -1,10 +1,3 @@
-import type {
-  KeyboardInput,
-  MouseButtonInput,
-  MouseMoveInput,
-  MouseWheelInput,
-} from "../touch/types";
-
 export type EngineCapabilities = {
   nativeTouch: boolean;
   externalTouchOverlay: boolean;
@@ -55,12 +48,6 @@ export interface EngineAdapter {
   pause(): Promise<void>;
   resume(): Promise<void>;
   reset(): Promise<void>;
-  applyTouchInput?(input: unknown): void;
-  applyKeyboardInput?(input: KeyboardInput): void;
-  applyMouseMove?(input: MouseMoveInput): void;
-  applyMouseButton?(input: MouseButtonInput): void;
-  applyMouseWheel?(input: MouseWheelInput): void;
-  setCaptureState?(captured: boolean): void;
   setDisplayConfig?(config: EngineDisplayConfig): Promise<void> | void;
   onSnapshot?(cb: (snapshot: RunSnapshot) => void): () => void;
   onLog?(cb: (line: string) => void): () => void;
