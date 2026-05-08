@@ -316,17 +316,21 @@
         updateSnapshot({ inGame: true, paused: false });
       }
 
-      function dispatchEscape() {
-        const event = new KeyboardEvent("keydown", {
-          key: "Escape",
-          code: "Escape",
-          keyCode: 27,
-          which: 27,
-          bubbles: true,
+      function createRuntimeKeyEvent(type, keyCode, key, code) {
+        return new KeyboardEvent(type, {
+          key,
+          code,
+          keyCode,
+          which: keyCode,
+          bubbles: false,
           cancelable: true,
         });
-        document.dispatchEvent(event);
-        window.dispatchEvent(event);
+      }
+
+      function dispatchEscape() {
+        window.focus();
+        window.dispatchEvent(createRuntimeKeyEvent("keydown", 27, "Escape", "Escape"));
+        window.dispatchEvent(createRuntimeKeyEvent("keyup", 27, "Escape", "Escape"));
       }
 
       window.addEventListener("message", async (event) => {

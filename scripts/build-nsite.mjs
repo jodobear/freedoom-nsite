@@ -17,7 +17,6 @@ const requiredEntries = [
   "favicon.svg",
   "inspect.1234259e.js",
   "inspect.html",
-  "service-worker.js",
   "src.f5a9bab8.js",
 ];
 
@@ -30,6 +29,7 @@ const forbiddenEntries = [
   "freedoom2.e0fc3dfb.wad",
   "doom1.97be5d85.wad",
   "src.d9e3b45a.css",
+  "service-worker.js",
 ];
 
 async function assertExists(path) {
