@@ -41,6 +41,21 @@ async function getShellState(page: Page): Promise<ShellDebugState> {
 
 async function launchIntoGameplay(page: Page, query = "?touch=1") {
   await page.goto(`${baseUrl}/${query}`, { waitUntil: "networkidle" });
+
+  const prelaunchRuntimeState = await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(() => {
+      const root = document.getElementById("root");
+      return {
+        inert: root?.hasAttribute("inert"),
+        ariaHidden: root?.getAttribute("aria-hidden"),
+      };
+    });
+
+  expect(prelaunchRuntimeState.inert).toBe(true);
+  expect(prelaunchRuntimeState.ariaHidden).toBe("true");
+
   await page.getByRole("button", { name: "Freedoom Phase 1" }).click();
   await page.waitForFunction(() => {
     const state = (window as any).__doomShellDebug?.getState?.();
@@ -122,6 +137,8 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.engineId).toBe("wasm-doom");
       expect(spikeState.started).toBe(true);
       expect(spikeState.root.visible).toBe(true);
+      expect(spikeState.root.inert).toBe(false);
+      expect(spikeState.root.ariaHidden).toBeNull();
       expect(spikeState.root.width).toBeGreaterThan(0);
       expect(spikeState.root.height).toBeGreaterThan(0);
       expect(spikeState.canvas.width).toBeGreaterThan(0);
@@ -171,6 +188,8 @@ describe("mobile gameplay runtime", () => {
       expect(spikeState.engineId).toBe("wasm-doom");
       expect(spikeState.started).toBe(true);
       expect(spikeState.root.visible).toBe(true);
+      expect(spikeState.root.inert).toBe(false);
+      expect(spikeState.root.ariaHidden).toBeNull();
       expect(spikeState.root.width).toBeGreaterThan(0);
       expect(spikeState.root.height).toBeGreaterThan(0);
       expect(spikeState.canvas.width).toBeGreaterThan(0);

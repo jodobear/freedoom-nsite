@@ -88,7 +88,7 @@
   </head>
   <body oncontextmenu="return false;">
     <div id="status" class="status-probe">Preparing wasm-doom runtime...</div>
-    <div id="root" aria-hidden="true"></div>
+    <div id="root" aria-hidden="true" inert></div>
     <iframe id="inspect" src="/inspect.html" defer=""></iframe>
 
     <script>
@@ -153,11 +153,13 @@
 
         if (visible) {
           document.body.dataset.gameStarted = "true";
+          root?.removeAttribute("inert");
           root?.removeAttribute("aria-hidden");
           return;
         }
 
         delete document.body.dataset.gameStarted;
+        root?.setAttribute("inert", "");
         root?.setAttribute("aria-hidden", "true");
       }
 
@@ -393,6 +395,8 @@
               const rect = root?.getBoundingClientRect();
               return {
                 visible: document.body.dataset.gameStarted === "true",
+                inert: root?.hasAttribute("inert") ?? true,
+                ariaHidden: root?.getAttribute("aria-hidden") ?? null,
                 width: rect?.width ?? 0,
                 height: rect?.height ?? 0,
               };
