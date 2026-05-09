@@ -31,3 +31,19 @@ The publishable folder is `dist-nsite/`. It is curated from Vite output so histo
 ## Publish
 
 This repo uses `nsyte`; see `docs/nsite-publish.md`.
+
+## Published Nsite
+
+Latest published named site: `freedoom`
+
+Gateway URL:
+
+```text
+https://5c1zux4p3v4hcj9q4kumfcbo3494lqydx2scp9uax5bwnxu9jrfreedoom.nsite.lol/
+```
+
+Source repo:
+
+```text
+https://github.com/jodobear/freedoom-nsite
+```

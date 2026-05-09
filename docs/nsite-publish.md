@@ -70,3 +70,34 @@ nsyte status \
   --use-fallbacks \
   --full
 ```
+
+## Latest Published Site
+
+Published: 2026-05-09
+
+Named site: `freedoom`
+
+Author:
+
+```text
+npub16c9a45p5dr6l3jzmrvgdh9m7xy994tatxd6sm7kmxaygkq4lertsfnacfm
+```
+
+Gateway URL:
+
+```text
+https://5c1zux4p3v4hcj9q4kumfcbo3494lqydx2scp9uax5bwnxu9jrfreedoom.nsite.lol/
+```
+
+Manifest event:
+
+```text
+94dca37f2459d9eb4c77122207fd26fd47abec17b7089cc72e7418b712faed27
+```
+
+Deployment summary:
+
+- Published from `master` after `bun run build:nsite` and `bun test tests/e2e`.
+- Manifest contains 18 files, including the fallback `404.html` mapping.
+- All 17 blobs were available on at least one Blossom server at deploy time.
+- Manifest was successfully published to relays.

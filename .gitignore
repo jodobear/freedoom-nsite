@@ -5,3 +5,4 @@ dist-nsite/
 .codex
 .playwright-cli/
 .hermes/
+.private-deployments/
